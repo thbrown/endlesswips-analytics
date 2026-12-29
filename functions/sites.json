@@ -1,0 +1,16 @@
+{
+  "endlesswips": { "hosts": ["endlesswips.com", "www.endlesswips.com"] },
+  "softball": {
+    "hosts": ["softball.app", "www.softball.app"],
+    "private": true,
+    "pathWords": [
+      "account", "edit", "games", "import", "import-lineup", "lineup", "login", "menu", "metrics-privacy", "not-found",
+      "optimizations", "overrides", "password-reset", "plateAppearances", "player", "player-select",
+      "players", "public-teams", "reset", "scorer", "season", "select-optimizers", "sharing", "signup",
+      "stats", "teams", "verify-email"
+    ]
+  },
+  "aoe2-ratings": { "hosts": ["ratings.aoe2.se"] },
+  "aoe2-random-elo": { "hosts": ["thbrown.github.io"] },
+  "camera": { "hosts": ["camera.endlesswips.com"] }
+}

@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site metrics</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #f6f6f5; --surface: #ffffff; --line: #e4e4e2; --text: #191919; --muted: #666666;
+    --bar: #257de0; --wash: #e6f0fc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #101010; --surface: #191919; --line: #333333; --text: #efefef; --muted: #9c9c9c; --bar: #338ced; --wash: #1b2c40; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+  main { max-width: 1160px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  button, select { font: inherit; color: inherit; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-bottom: 20px; }
+  .ranges { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+  .ranges button { border: 0; background: none; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+  .ranges button + button { border-left: 1px solid var(--line); }
+  .ranges button[aria-pressed=true] { background: var(--wash); font-weight: 600; }
+  select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+  :focus-visible { outline: 2px solid var(--bar); outline-offset: 1px; }
+  #status { color: var(--muted); }
+  #content { transition: opacity .15s; }
+  #content.loading { opacity: .5; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .tile .label, .tile .note { color: var(--muted); font-size: 13px; }
+  .tile .value { font-size: 26px; font-weight: 600; line-height: 1.3; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; margin-top: 12px; align-items: start; }
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; height: 190px; }
+  .chart text { fill: var(--muted); font-size: 12px; }
+  .chart .hit:hover + .col, .chart .hit:focus + .col { opacity: .75; }
+  .chart .hit:focus { outline: none; stroke: var(--bar); }
+  #tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 14px rgb(0 0 0 / .15); white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed; }
+  th { color: var(--muted); font-weight: 400; font-size: 13px; text-align: right; padding: 0 0 6px 10px; }
+  th:first-child, td:first-child { text-align: left; padding-left: 0; }
+  td { text-align: right; padding: 3px 0 3px 10px; font-variant-numeric: tabular-nums; }
+  th:not(:first-child) { width: 76px; }
+  .name { position: relative; padding: 3px 8px; border-radius: 4px; overflow-wrap: anywhere; }
+  .name::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--share); background: var(--wash); border-radius: 0 4px 4px 0; }
+  .name > * { position: relative; }
+  .sub { color: var(--muted); }
+  .link { border: 0; background: none; padding: 0; text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .more { margin-top: 8px; color: var(--muted); }
+  .empty { color: var(--muted); margin: 0; }
+  details.visit { border-top: 1px solid var(--line); }
+  details.visit:first-of-type { border-top: 0; }
+  .visit summary { padding: 9px 0; cursor: pointer; display: grid; grid-template-columns: 130px 1fr auto; gap: 4px 14px; list-style: none; }
+  .visit summary::-webkit-details-marker { display: none; }
+  .visit .when, .visit .length { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .visit .what { overflow-wrap: anywhere; }
+  .visit ol { list-style: none; margin: 0 0 12px; padding: 0 0 0 144px; font-size: 14px; }
+  .visit li { display: grid; grid-template-columns: 70px 1fr; gap: 10px; padding: 2px 0; overflow-wrap: anywhere; }
+  .visit .facts { padding: 0 0 6px 144px; margin: 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+  .demo { background: #fbb315; color: #191919; font-weight: 600; padding: 8px 16px; text-align: center; }
+  [hidden] { display: none !important; }
+  #signout { margin-left: auto; color: var(--muted); }
+  .note { margin: 0 0 12px; font-size: 14px; }
+  footer { margin-top: 20px; color: var(--muted); font-size: 13px; }
+  footer a { color: inherit; }
+  @media (max-width: 640px) {
+    .ranges button { padding: 7px 9px; font-size: 14px; }
+    th:not(:first-child) { width: 58px; }
+    .visit summary { grid-template-columns: 1fr auto; }
+    .visit .what { grid-column: 1 / -1; grid-row: 2; }
+    .visit ol, .visit .facts { padding-left: 0; }
+  }
+</style>
+</head>
+<body>
+{{NOTICE}}
+<main>
+  <header>
+    <h1>Site metrics</h1>
+    <div class="ranges" id="ranges" role="group" aria-label="Date range"></div>
+    <select id="site" aria-label="Site"></select>
+    <span id="status" role="status"></span>
+    <button id="signout" class="link" hidden>Sign out</button>
+  </header>
+  <div id="signin" class="card" hidden>
+    <h2>Sign in to see the numbers</h2>
+    <div id="google-button"></div>
+    <p id="signin-message" class="empty" role="alert"></p>
+  </div>
+  <div id="content"></div>
+  <footer>A bounce is a visit that saw one page, did nothing on it and left within 10 seconds. Places are estimated from the visitor's IP address, which isn't saved. <a href="https://db-ip.com/">IP Geolocation by DB-IP</a></footer>
+</main>
+<script nonce="{{NONCE}}">
+const CLIENT_ID = "{{CLIENT_ID}}"; // empty when running locally, which needs no sign-in
+const RANGES = [[1, "Today"], [7, "7 days"], [30, "30 days"], [90, "90 days"], [365, "1 year"]];
+const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const params = new URLSearchParams(location.hash.slice(1));
+const state = {
+  days: RANGES.some(([d]) => d === Number(params.get("days"))) ? Number(params.get("days")) : 30,
+  site: params.get("site") || "",
+};
+const $ = (id) => document.getElementById(id);
+
+// Everything on this page came from strangers' browsers, so it is only ever added as text.
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value);
+  }
+  node.append(...children.filter((c) => c != null));
+  return node;
+}
+function svg(tag, props, ...children) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(props)) node.setAttribute(key, value);
+  node.append(...children);
+  return node;
+}
+
+const number = (n) => n.toLocaleString(undefined, n >= 10000 ? { notation: "compact", maximumFractionDigits: 1 } : {});
+function duration(ms) {
+  const s = Math.round(ms / 1000);
+  if (!s) return "–";
+  if (s < 60) return s + "s";
+  if (s < 3600) return Math.floor(s / 60) + "m " + (s % 60) + "s";
+  return Math.floor(s / 3600) + "h " + Math.floor((s % 3600) / 60) + "m";
+}
+function displayName(type, code, fallback) {
+  try { return code ? new Intl.DisplayNames(undefined, { type }).of(code) : fallback; } catch { return code; }
+}
+const country = (code) => displayName("region", code, "Unknown");
+const place = (v) => [v.city, v.region !== v.city && v.region, v.country && country(v.country)].filter(Boolean).join(", ") || "Unknown place";
+
+function bucketLabel(key, unit) {
+  if (unit === "hour") return new Date(key + ":00:00").toLocaleTimeString(undefined, { hour: "numeric" });
+  return new Date(key + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function tile(label, value, note) {
+  return el("div", { class: "card tile" }, el("div", { class: "label" }, label), el("div", { class: "value" }, value), el("div", { class: "note" }, note || "\u00a0"));
+}
+function before(count) {
+  return count ? `${number(count)} in the period before` : "None in the period before";
+}
+
+function chart(series, unit) {
+  const W = Math.max(300, $("content").clientWidth - 34), H = 190, left = 34, bottom = 24, top = 10;
+  const max = Math.max(1, ...series.map((s) => s.visits));
+  const rough = max / 3, power = 10 ** Math.floor(Math.log10(rough));
+  const step = Math.max(1, [1, 2, 5, 10].map((m) => m * power).find((s) => s >= rough));
+  const ceiling = Math.ceil(max / step) * step;
+  const y = (v) => top + (H - top - bottom) * (1 - v / ceiling);
+  const band = (W - left) / series.length;
+  const width = Math.max(1, Math.min(24, band - 2));
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Visits per ${unit}` });
+  for (let v = 0; v <= ceiling; v += step) {
+    root.append(svg("line", { x1: left, x2: W, y1: y(v), y2: y(v), stroke: "var(--line)" }), svg("text", { x: left - 8, y: y(v) + 4, "text-anchor": "end" }, number(v)));
+  }
+  const tip = el("div", { id: "tip", hidden: "" });
+  const every = Math.ceil(series.length / Math.max(2, Math.floor((W - left) / 90)));
+  series.forEach((s, i) => {
+    const x = left + band * i + (band - width) / 2, height = y(0) - y(s.visits), r = Math.min(4, width / 2, height);
+    const label = (unit === "week" ? "Week of " : "") + bucketLabel(s.key, unit);
+    const hit = svg("rect", { class: "hit", x: left + band * i, y: top, width: band, height: H - top - bottom, fill: "transparent", tabindex: 0, "aria-label": `${label}: ${s.visits} visits, ${s.visitors} visitors, ${s.views} page views` });
+    const show = () => {
+      tip.replaceChildren(el("div", { class: "sub" }, label), ...[["visits", s.visits], ["visitors", s.visitors], ["page views", s.views]].map(([n, v]) => el("div", {}, el("strong", {}, number(v)), " " + n)));
+      tip.hidden = false;
+      const at = ((left + band * (i + 0.5)) / W) * root.clientWidth;
+      tip.style.left = Math.max(0, Math.min(root.clientWidth - tip.offsetWidth, at + 14 + tip.offsetWidth > root.clientWidth ? at - tip.offsetWidth - 14 : at + 14)) + "px";
+      tip.style.top = "8px";
+    };
+    const hide = () => (tip.hidden = true);
+    for (const [type, fn] of [["pointerenter", show], ["focus", show], ["pointerleave", hide], ["blur", hide]]) hit.addEventListener(type, fn);
+    root.append(hit);
+    if (s.visits) {
+      root.append(svg("path", { class: "col", "pointer-events": "none", fill: "var(--bar)", d: `M${x},${y(0)}v${-(height - r)}q0,${-r} ${r},${-r}h${width - 2 * r}q${r},0 ${r},${r}v${height - r}z` }));
+    }
+    if (i % every === 0) root.append(svg("text", { x: x + width / 2, y: H - 6, "text-anchor": i ? "middle" : "start" }, bucketLabel(s.key, unit)));
+  });
+  return el("div", { class: "chart" }, root, tip);
+}
+
+// columns: [heading, row => text]. The bar behind each name shows its share of the largest row.
+function table(title, rows, name, columns, empty = "Nothing yet") {
+  const card = el("section", { class: "card" }, el("h2", {}, title));
+  if (!rows.length) return card.append(el("p", { class: "empty" }, empty)), card;
+  const most = Math.max(...rows.map((r) => r.count));
+  const body = el("tbody");
+  const draw = (count) => body.replaceChildren(...rows.slice(0, count).map((row) => {
+    const cell = el("div", { class: "name" }, name(row));
+    cell.style.setProperty("--share", (100 * row.count) / most + "%");
+    return el("tr", {}, el("td", {}, cell), ...columns.map(([, value]) => el("td", {}, value(row))));
+  }));
+  draw(8);
+  card.append(el("table", {}, el("thead", {}, el("tr", {}, el("th", { scope: "col" }, ""), ...columns.map(([heading]) => el("th", { scope: "col" }, heading)))), body));
+  if (rows.length > 8) {
+    const more = el("button", { class: "link more", onclick: () => { draw(rows.length); more.remove(); } }, `Show all ${rows.length}`);
+    card.append(more);
+  }
+  return card;
+}
+const text = (main, sub) => el("span", {}, main, sub ? el("span", { class: "sub" }, " " + sub) : null);
+const ACTIONS = { click: "Clicked", download: "Downloaded", "outbound link": "Left for", error: "Error" };
+const action = (x) => [ACTIONS[x.name] || x.name, x.detail].filter(Boolean).join(": ");
+const percent = (part, whole) => (whole ? Math.round((100 * part) / whole) + "%" : "–");
+const TIMES = ["Times", (r) => number(r.count)];
+
+function visitRow(v) {
+  const first = v.steps.find((s) => s.path);
+  const pages = v.steps.filter((s) => s.path).length;
+  const actions = v.steps.length + v.hiddenSteps - pages;
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  return el("details", { class: "visit" },
+    el("summary", {},
+      el("span", { class: "when" }, new Date(v.start).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })),
+      el("span", { class: "what" }, el("strong", {}, place(v)), ` on ${state.site ? "" : v.site + " "}${first ? first.path : ""}`, el("span", { class: "sub" }, ` from ${v.source} · ${plural(pages, "page")}${actions ? ", " + plural(actions, "action") : ""}`)),
+      el("span", { class: "length" }, duration(v.ms))),
+    el("p", { class: "facts" }, [v.returning ? "Returning visitor" : "New visitor", v.visitor && "id " + v.visitor, `${v.device}, ${v.browser} on ${v.os}`, v.referrer && "came from " + v.referrer, v.embedded && "shown inside another page"].filter(Boolean).join(" · ")),
+    el("ol", {}, ...v.steps.map((s) => el("li", {},
+      el("span", { class: "sub" }, new Date(s.ts).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })),
+      s.path ? text("Viewed " + s.path, s.ms ? `${duration(s.ms)}, scrolled ${s.scroll}%` : "") : text(action(s)))),
+      v.hiddenSteps ? el("li", { class: "sub" }, "", `${v.hiddenSteps} more`) : null));
+}
+
+function render(r) {
+  const t = r.totals, p = r.previous;
+  const site = (row) => (state.site ? "" : row.site);
+  const visits = el("section", { class: "card" }, el("h2", {}, "Recent visits"));
+  const draw = (count) => {
+    visits.querySelectorAll(".visit, .more").forEach((n) => n.remove());
+    visits.append(...r.recent.slice(0, count).map(visitRow));
+    if (r.recent.length > count) visits.append(el("button", { class: "link more", onclick: () => draw(r.recent.length) }, `Show the latest ${r.recent.length}`));
+  };
+  if (r.recent.length) draw(10);
+  else visits.append(el("p", { class: "empty" }, "No visits in this period."));
+
+  const VISITS = ["Visits", (x) => number(x.count)];
+  const previously = (count) => (p ? before(count) : "");
+  const followed = t.visits - t.reducedVisits; // visits where the whole visit is known
+  const allReduced = t.visits > 0 && !followed;
+  if (allReduced) visits.replaceChildren(el("h2", {}, "Recent visits"), el("p", { class: "empty" }, "Not available in reduced mode."));
+
+  $("content").replaceChildren(...[
+    el("div", { class: "tiles" },
+      tile("Visits", number(t.visits), previously(p?.visits)),
+      tile("Page views", number(t.views), previously(p?.views)),
+      ...(allReduced
+        ? [tile("Typical time on a page", duration(t.pageMs), "Median")]
+        : [
+            tile("Visitors", number(t.visitors), previously(p?.visitors)),
+            tile("Returning visitors", number(t.returning), t.visitors ? percent(t.returning, t.visitors) + " of visitors" : ""),
+            tile("Bounce rate", percent(t.bounces, followed), p ? `${percent(p.bounces, p.visits - p.reducedVisits)} in the period before` : ""),
+            tile("Typical visit", duration(t.visitMs), "Median time on screen"),
+          ]),
+      tile("Typical load", t.loadMs ? (t.loadMs / 1000).toFixed(1) + "s" : "–", "Median, until usable")),
+    t.reducedVisits
+      ? el("p", { class: "empty note" }, allReduced
+          ? "All of these visits are in reduced mode, which counts them without recognizing anyone."
+          : `${number(t.reducedVisits)} of ${number(t.visits)} visits are in reduced mode. They count towards visits, page views and most tables, but not visitors, bounce rate, paths, cities or recent visits.`)
+      : null,
+    el("section", { class: "card" }, el("h2", {}, `Visits per ${r.unit}`), chart(r.series, r.unit)),
+    el("div", { class: "grid" }, ...[
+      state.site ? null : table("Sites", r.sites, (x) => el("button", { class: "link", onclick: () => set({ site: x.site }) }, x.site), [VISITS, ["Visitors", (x) => (x.visitors ? number(x.visitors) : "–")]]),
+      table("Pages", r.pages, (x) => text(x.path, site(x)), [["Views", (x) => number(x.count)], ["Time", (x) => duration(x.ms)]]),
+      table("What people do", r.events, (x) => text(action(x), site(x)), [TIMES]),
+      table("Where they came from", r.sources, (x) => text(x.source), [VISITS]),
+      allReduced ? null : table("First page of a visit", r.entries, (x) => text(x.path, site(x)), [VISITS, ["Bounced", (x) => percent(x.bounces, x.count)]]),
+      allReduced ? null : table("Common paths", r.journeys, (x) => text(x.steps.join(" → ") + (x.longer ? " → …" : ""), site(x)), [VISITS], "No visits with more than one page yet"),
+    ].filter(Boolean)),
+    el("div", { class: "grid" }, visits),
+    el("div", { class: "grid" }, ...[
+      table("Countries", r.countries, (x) => text(country(x.country)), [VISITS]),
+      allReduced ? null : table("Cities", r.cities, (x) => text(place(x)), [VISITS]),
+      r.referrers.length ? table("Pages that link here", r.referrers, (x) => text(x.referrer), [VISITS]) : null,
+      r.campaigns.length ? table("Campaign links", r.campaigns, (x) => text(x.campaign), [VISITS]) : null,
+      table("Devices", r.devices, (x) => text(x.name), [VISITS]),
+      table("Browsers", r.browsers, (x) => text(x.name), [VISITS]),
+      table("Operating systems", r.systems, (x) => text(x.name), [VISITS]),
+      table("Languages", r.languages, (x) => text(displayName("language", x.language, "Unknown")), [VISITS]),
+      table("Errors", r.errors, (x) => text(x.detail || "Hidden on this site", site(x)), [TIMES], "No errors"),
+    ].filter(Boolean)),
+  ].filter(Boolean));
+}
+
+let siteNames;
+function showSites(names) {
+  if (siteNames) return;
+  siteNames = names;
+  $("site").replaceChildren(el("option", { value: "" }, "All sites"), ...names.map((s) => el("option", { value: s }, s)));
+  $("site").value = state.site;
+}
+
+// --- Sign-in. The token lasts an hour; Google usually renews it without asking. ---
+let idToken = null;
+function showSignIn(message = "") {
+  idToken = null;
+  latest = null;
+  $("content").replaceChildren();
+  $("signin").hidden = false;
+  $("signout").hidden = true;
+  $("status").textContent = "";
+  $("signin-message").textContent = message;
+}
+function startSignIn() {
+  showSignIn();
+  const script = el("script", { src: "https://accounts.google.com/gsi/client", async: "" });
+  script.onload = () => {
+    google.accounts.id.initialize({
+      client_id: CLIENT_ID,
+      auto_select: true,
+      callback: ({ credential }) => {
+        idToken = credential;
+        $("signin").hidden = true;
+        $("signout").hidden = false;
+        refresh();
+      },
+    });
+    google.accounts.id.renderButton($("google-button"), { type: "standard", size: "large", text: "signin_with" });
+    google.accounts.id.prompt();
+  };
+  script.onerror = () => ($("signin-message").textContent = "Couldn't load Google sign-in.");
+  document.head.append(script);
+}
+$("signout").addEventListener("click", () => {
+  google.accounts.id.disableAutoSelect();
+  request++; // ignore a report that is still loading
+  showSignIn();
+});
+
+let latest;
+let request = 0;
+async function refresh() {
+  if (CLIENT_ID && !idToken) return;
+  const mine = ++request;
+  $("content").classList.add("loading");
+  $("status").textContent = "Loading…";
+  for (const b of $("ranges").children) b.setAttribute("aria-pressed", Number(b.dataset.days) === state.days);
+  $("site").value = state.site;
+  history.replaceState(null, "", "#" + new URLSearchParams(state));
+  try {
+    const res = await fetch(location.pathname + "?" + new URLSearchParams({ report: "", tz, ...state }), idToken ? { headers: { Authorization: "Bearer " + idToken } } : {});
+    if (mine !== request) return;
+    if (res.status === 401) {
+      const expired = Boolean(latest);
+      showSignIn(expired ? "Your sign-in expired." : "That account isn't allowed here.");
+      if (expired) google.accounts.id.prompt();
+      return;
+    }
+    if (!res.ok) throw new Error(await res.text());
+    const report = await res.json();
+    if (mine !== request) return;
+    showSites(report.siteNames);
+    render((latest = report));
+    $("status").textContent = "";
+  } catch (e) {
+    if (mine === request) $("status").textContent = "Couldn't load the report: " + e.message;
+  } finally {
+    if (mine === request) $("content").classList.remove("loading");
+  }
+}
+function set(change) {
+  Object.assign(state, change);
+  refresh();
+}
+
+$("ranges").append(...RANGES.map(([days, label]) => el("button", { "data-days": days, onclick: () => set({ days }) }, label)));
+$("site").append(el("option", { value: "" }, "All sites"));
+$("site").addEventListener("change", (e) => set({ site: e.target.value }));
+let resizing;
+addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => latest && render(latest), 150); });
+if (CLIENT_ID) startSignIn();
+else refresh();
+</script>
+</body>
+</html>
