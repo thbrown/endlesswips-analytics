@@ -169,24 +169,49 @@ test("only the owner's genuine, current Google sign-in can read reports", async 
     const body = part({ alg: "RS256", kid: "k1" }) + "." + part({ iss: "https://accounts.google.com", aud: "our-app", email: "Me@example.com", email_verified: true, iat: now - 60, exp: now + 3000, ...claims });
     return body + "." + crypto.sign("sha256", Buffer.from(body), key).toString("base64url");
   };
-  const status = async (authorization, query = { report: "", days: "7", tz: "UTC" }) => {
-    const res = { set: () => res, type: () => res, status: (c) => ((res.code = c), res), send: () => res, json: () => res, code: 200 };
-    await admin({ method: "GET", query, headers: { authorization } }, res);
-    return res.code;
+  const call = async (req) => {
+    const res = { code: 200, set: (k, v) => ((res[k] = v), res), type: () => res, status: (c) => ((res.code = c), res), send: () => res, json: () => res };
+    await admin({ method: "GET", query: { report: "", days: "7", tz: "UTC" }, headers: {}, ...req }, res);
+    return res;
   };
+  const signIn = (idToken) => call({ method: "POST", query: { signin: "" }, headers: { authorization: "Bearer " + idToken } });
+  const report = async (cookie) => (await call({ headers: { cookie } })).code;
 
-  assert.equal(await status("Bearer " + token()), 500, "refuses everyone when it isn't set up");
-  process.env.OAUTH_CLIENT_ID = "our-app";
-  process.env.ALLOWED_EMAILS = "other@example.com, me@example.com";
-  assert.equal(await status("Bearer " + token()), 200);
-  assert.equal(await status(undefined), 401);
-  assert.equal(await status("Bearer nonsense"), 401);
-  assert.equal(await status("Bearer " + token({ email: "someone@example.com" })), 401);
-  assert.equal(await status("Bearer " + token({ email_verified: false })), 401);
-  assert.equal(await status("Bearer " + token({ aud: "another-app" })), 401);
-  assert.equal(await status("Bearer " + token({ iat: now - 9000, exp: now - 4000 })), 401);
-  assert.equal(await status("Bearer " + token({}, stranger.privateKey)), 401);
-  assert.equal(await status(undefined, {}), 200, "the empty page itself is public");
+  assert.equal((await signIn(token())).code, 500, "refuses everyone when it isn't set up");
+  Object.assign(process.env, { OAUTH_CLIENT_ID: "our-app", ALLOWED_EMAILS: "other@example.com, me@example.com", SESSION_SECRET: "s1" });
+  const refused = {
+    nonsense: "nonsense",
+    "someone else": token({ email: "someone@example.com" }),
+    "unverified address": token({ email_verified: false }),
+    "meant for another app": token({ aud: "another-app" }),
+    expired: token({ iat: now - 9000, exp: now - 4000 }),
+    forged: token({}, stranger.privateKey),
+  };
+  for (const [why, idToken] of Object.entries(refused)) {
+    const res = await signIn(idToken);
+    assert.deepEqual([res.code, res["Set-Cookie"]], [401, undefined], why);
+  }
+
+  const setCookie = (await signIn(token()))["Set-Cookie"];
+  assert.match(setCookie, /; Secure; HttpOnly; SameSite=Strict$/);
+  const cookie = setCookie.split(";")[0];
+  assert.equal(await report("other=1; " + cookie), 200);
+  assert.equal(await report(undefined), 401);
+  assert.equal(await report(cookie.slice(0, -2) + "xx"), 401, "signature changed");
+  const changed = Buffer.from(JSON.stringify({ email: "other@example.com", expires: Date.now() + 1e9 })).toString("base64url");
+  assert.equal(await report("__Host-session=" + changed + "." + cookie.split(".")[1]), 401, "contents changed");
+  assert.equal(await report("__Host-session=" + changed), 401, "no signature");
+  assert.equal((await call({ query: {} })).code, 200, "the empty page itself is public");
+
+  const realNow = Date.now;
+  Date.now = () => realNow() + 31 * DAY;
+  assert.equal(await report(cookie), 401, "ends after 30 days");
+  Date.now = realNow;
+  process.env.ALLOWED_EMAILS = "other@example.com";
+  assert.equal(await report(cookie), 401, "address no longer allowed");
+  process.env.ALLOWED_EMAILS = "me@example.com";
+  process.env.SESSION_SECRET = "s2";
+  assert.equal(await report(cookie), 401, "key changed");
 });
 
 test("a flood is held and refused, and normal traffic recovers afterwards", async () => {

@@ -11,6 +11,12 @@ for var in PROJECT_ID REGION ALLOWED_EMAILS OAUTH_CLIENT_ID; do
   [[ -n "${!var:-}" && "${!var}" != YOUR_* ]] || { echo "$var is not set in .env" >&2; exit 1; }
 done
 
+# Signs the dashboard's sign-in cookies. Made once and kept in .env. Changing it signs everyone out.
+if [[ -z "${SESSION_SECRET:-}" ]]; then
+  SESSION_SECRET="$(openssl rand -hex 32)"
+  printf '\nSESSION_SECRET=%s\n' "$SESSION_SECRET" >> .env
+fi
+
 BUCKET="$PROJECT_ID-site-metrics"
 email() { echo "site-metrics-$1@$PROJECT_ID.iam.gserviceaccount.com"; }
 g() { gcloud --project "$PROJECT_ID" --quiet "$@"; }
@@ -58,7 +64,7 @@ deploy() {
 deploy collect --memory=512Mi --max-instances=2 --timeout=30s --set-env-vars="BUCKET=$BUCKET"
 # ^##^ makes ## the separator, because ALLOWED_EMAILS can contain commas
 deploy admin --memory=2Gi --max-instances=1 --timeout=540s \
-  --set-env-vars="^##^BUCKET=$BUCKET##OAUTH_CLIENT_ID=$OAUTH_CLIENT_ID##ALLOWED_EMAILS=$ALLOWED_EMAILS##NODE_OPTIONS=--max-old-space-size=1700"
+  --set-env-vars="^##^BUCKET=$BUCKET##OAUTH_CLIENT_ID=$OAUTH_CLIENT_ID##ALLOWED_EMAILS=$ALLOWED_EMAILS##SESSION_SECRET=$SESSION_SECRET##NODE_OPTIONS=--max-old-space-size=1700"
 
 url_of() { g functions describe "site-metrics-$1" --gen2 --region="$REGION" --format='value(serviceConfig.uri)'; }
 COLLECT_URL="$(url_of collect)"
