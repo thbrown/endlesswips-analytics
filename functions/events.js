@@ -72,7 +72,7 @@ function parseUserAgent(ua, touchPoints) {
 
 function toRows(batch, site, { now, userAgent, place }) {
   if (!Array.isArray(batch.e)) return [];
-  // The tracker leaves the visit ID out in reduced mode (see tracker/m.js)
+  // The tracker leaves the visit ID out in reduced mode (see docs/m.js)
   const session = str(batch.sid, 40);
   const reduced = !session || (batch.m !== "FULL" && EUROPE.has(place.country));
   const [source, referrer] = cleanReferrer(batch.r);

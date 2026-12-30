@@ -65,15 +65,14 @@ COLLECT_URL="$(url_of collect)"
 ADMIN_URL="$(url_of admin)"
 [[ "$COLLECT_URL" == https://* && "$ADMIN_URL" == https://* ]] || { echo "Couldn't find the functions' URLs" >&2; exit 1; }
 
-# The tracking script, pointed at the collect function
-sed "s|__ENDPOINT__|$COLLECT_URL|" tracker/m.js > dist/m.js
+grep -qF "\"$COLLECT_URL\"" docs/m.js ||
+  echo "WARNING: docs/m.js sends to another address. Set its ENDPOINT to $COLLECT_URL and push, or nothing will be collected." >&2
 
 cat <<END
 
 Done.
   Dashboard:    $ADMIN_URL
   COLLECT_URL:  $COLLECT_URL
-  Script:       dist/m.js (publish it as https://endlesswips.com/m.js)
 
 First time only: add $ADMIN_URL to "Authorized JavaScript origins" on the OAuth client
 that images.endlesswips.com uses, at https://console.cloud.google.com/apis/credentials?project=$PROJECT_ID

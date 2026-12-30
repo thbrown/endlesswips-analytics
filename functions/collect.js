@@ -1,4 +1,4 @@
-// Public endpoint. Takes a batch of events from tracker/m.js and saves it as one new file.
+// Public endpoint. Takes a batch of events from docs/m.js and saves it as one new file.
 const { isbot } = require("isbot");
 const { toRows } = require("./events.js");
 const { locate } = require("./geo.js");

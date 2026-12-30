@@ -10,7 +10,7 @@
 // Record your own actions with: metrics("Export video", "mp4")
 // Visitors can opt out with any <button data-metrics-toggle></button>. Opening a page with #metrics-off does the same.
 (function () {
-  var ENDPOINT = "__ENDPOINT__";
+  var ENDPOINT = "https://site-metrics-collect-b2yc5zhtxa-uc.a.run.app";
   var VISIT_GAP_MS = 30 * 60 * 1000;
   var MAX_ERRORS = 5;
 

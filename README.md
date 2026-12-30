@@ -3,7 +3,7 @@
 Who visits your sites, where they came from, roughly where they live, and what they do there. Two Cloud Functions and a bucket, with nothing running when nobody visits.
 
 ```
-your site ── tracker/m.js ──> site-metrics-collect ──> bucket ──> site-metrics-admin ──> dashboard
+your site ──── docs/m.js ──> site-metrics-collect ──> bucket ──> site-metrics-admin ──> dashboard
                                  (public)              files      (Google sign-in)
 ```
 
@@ -27,7 +27,6 @@ Written so that a coding agent with `gcloud` access can follow it. `gcloud` must
    - a private bucket, `PROJECT_ID-site-metrics`, whose files are deleted after 13 months
    - three service accounts, `site-metrics-collect`, `-admin` and `-build`, each with only the access it needs
    - two functions, `site-metrics-collect` and `site-metrics-admin`
-   - `dist/m.js`, the tracking script with the collector's address filled in
 3. Check it. `COLLECT_URL` is printed by the script:
    ```
    curl -i -X POST COLLECT_URL -H 'Origin: https://endlesswips.com' -A 'Mozilla/5.0 (Windows NT 10.0) Chrome/140.0 Safari/537.36' \
@@ -36,10 +35,14 @@ Written so that a coding agent with `gcloud` access can follow it. `gcloud` must
    ```
    Expect `204` and one new file. That file is a test visit to `/deploy-test`, so delete it afterwards.
 4. First time only, in the Google Cloud console: add the dashboard address (no slash at the end) to the OAuth client's **Authorized JavaScript origins**. Google can take a few minutes to apply it. Until then the sign-in button shows an error.
-5. If `tracker/m.js` or the collector's address changed: copy `dist/m.js` to `endlesswips-nextjs/public/m.js` and run `scripts/release.sh` there. Every site loads the script from `https://endlesswips.com/m.js`. GitHub Pages serves it for free, where a public bucket would bill for every download.
+5. If the script warns that `docs/m.js` has another address, put the new `COLLECT_URL` in its `ENDPOINT` line and push. softball.app's security policy names that address too.
 6. First time only: create a budget alert for the project under **Billing → Budgets & alerts**. It emails you, and doesn't stop spending.
 
 If a deploy fails, read the function's logs with `gcloud functions logs read site-metrics-collect --gen2 --region=us-central1`.
+
+### The tracking script
+
+Every site loads `https://thbrown.github.io/endlesswips-analytics/m.js`, which GitHub Pages serves for free from `docs/` on `main`. **Pushing a change to `docs/m.js` changes it on every site** within about 10 minutes, with nothing to deploy.
 
 ### Sign-in
 
@@ -52,15 +55,15 @@ Do this after deploying. All the existing Google tags use `UA-` IDs, which Googl
 **endlesswips** (`endlesswips-nextjs/app/layout.tsx`): remove the AdSense and Google Analytics tags and `public/Ads.txt` (no ads are shown), add this, then run `scripts/release.sh`.
 
 ```tsx
-<Script src="https://endlesswips.com/m.js" data-site="endlesswips" data-mode="EU_REDUCED" strategy="afterInteractive" />
+<Script src="https://thbrown.github.io/endlesswips-analytics/m.js" data-site="endlesswips" data-mode="EU_REDUCED" strategy="afterInteractive" />
 ```
 
 **softball-scorer**: two files.
 
-- `client/src/index.html`: remove the `analytics.js` and `autotrack.js` script tags and add `<script async src="https://endlesswips.com/m.js" data-site="softball" data-mode="EU_REDUCED"></script>` before `</body>`.
-- `server/src/softball-server.ts`, in `contentSecurityPolicy`: add `'https://endlesswips.com/m.js'` to `scriptSrc` and `'COLLECT_URL'` to `connectSrc`. Without this the browser blocks the script. The `google-analytics.com` and `doubleclick.net` entries can go.
+- `client/src/index.html`: add `<script async src="https://thbrown.github.io/endlesswips-analytics/m.js" data-site="softball" data-mode="EU_REDUCED"></script>` before `</body>`.
+- `server/src/softball-server.ts`, in `contentSecurityPolicy`: add `'https://thbrown.github.io/endlesswips-analytics/m.js'` to `scriptSrc` and `'COLLECT_URL'` to `connectSrc`. Without this the browser blocks the script.
 
-**aoe2-de-rating-charts** (SiegeEngineers): in `components/page.js`, `components/histogram.js` and `components/history-chart.js`, replace the `googletagmanager` script with `<script async src="https://endlesswips.com/m.js" data-site="aoe2-ratings" data-mode="ALL_REDUCED"></script>`. Keep the `ga.js` tag, and replace the contents of `public/ga.js` so the existing `gtag("event", ...)` calls keep working:
+**aoe2-de-rating-charts** (SiegeEngineers): in `components/page.js`, `components/histogram.js` and `components/history-chart.js`, replace the `googletagmanager` script with `<script async src="https://thbrown.github.io/endlesswips-analytics/m.js" data-site="aoe2-ratings" data-mode="ALL_REDUCED"></script>`. Keep the `ga.js` tag, and replace the contents of `public/ga.js` so the existing `gtag("event", ...)` calls keep working:
 
 ```js
 window.metrics = window.metrics || function () { (window.metrics.q = window.metrics.q || []).push(arguments); };
@@ -73,9 +76,9 @@ function gtag(type, name, details) {
 }
 ```
 
-**aoe2-de-random-elo** (`index.html`): replace the `googletagmanager` and `ga.js` tags with `<script async src="https://endlesswips.com/m.js" data-site="aoe2-random-elo" data-mode="EU_REDUCED"></script>`, delete `public/ga.js`, then `npm run build` and commit `docs/`.
+**aoe2-de-random-elo** (`index.html`): replace the `googletagmanager` and `ga.js` tags with `<script async src="https://thbrown.github.io/endlesswips-analytics/m.js" data-site="aoe2-random-elo" data-mode="EU_REDUCED"></script>`, delete `public/ga.js`, then `npm run build` and commit `docs/`.
 
-**webcam-pwa** (`src/index.html`): add `<script async src="https://endlesswips.com/m.js" data-site="camera" data-mode="EU_REDUCED"></script>` before `</body>`, then `npm run build` and commit `docs/`.
+**webcam-pwa** (`src/index.html`): add `<script async src="https://thbrown.github.io/endlesswips-analytics/m.js" data-site="camera" data-mode="EU_REDUCED"></script>` before `</body>`, then `npm run build` and commit `docs/`.
 
 **Another site**: add its name and host to `functions/sites.json`, run `deploy.sh`, then add the tag. Several apps can share a host such as `thbrown.github.io`.
 
@@ -101,7 +104,7 @@ A **bounce** is a visit that saw one page, did nothing on it and left within 10 
 - With full metrics, returning visitors are recognized by a random ID in the browser's `localStorage`, separate for each host.
 - Query strings are dropped, and IDs in paths become `:id`. For a site with `"private": true` (softball), button text and error messages are dropped too, and any path part missing from `pathWords` becomes `:id`. **Add new route names there.**
 - Everything is deleted after 13 months (a rule on the bucket, set by `deploy.sh`).
-- Visitors can opt out with a `<button data-metrics-toggle></button>`, which `tracker/metrics-privacy.html` has.
+- Visitors can opt out with a `<button data-metrics-toggle></button>`. None of the sites has one yet.
 
 ### Modes
 
@@ -120,10 +123,6 @@ Whatever the mode, browsers sending Global Privacy Control or Do Not Track get r
 `EU_REDUCED` decides twice. The browser's time zone decides whether to store anything, then the collector checks the country of the IP address and drops the IDs if that says Europe. Someone in Europe with a US time zone would still have had an ID stored in their browser.
 
 This lowers the legal risk in Europe but isn't a guarantee: regulators read "accessing a device" broadly, and some would want consent for any script like this.
-
-### Privacy page
-
-For each site, copy `tracker/metrics-privacy.html` to `metrics-privacy.html` on the site, replace `SITE` and `MODE`, and link to it from the footer. For `ALL_REDUCED`, delete everything between the `FULL` markers. For `FULL`, delete "If you are in Europe, or".
 
 ## Storage and scale
 

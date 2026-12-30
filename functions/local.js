@@ -39,8 +39,8 @@ async function handler(req, res) {
 
   if (url.pathname === "/collect") return collect(req, res);
   if (url.pathname === "/m.js") {
-    const script = fs.readFileSync(path.join(__dirname, "../tracker/m.js"), "utf8");
-    return res.set("Content-Type", "text/javascript").end(script.replace("__ENDPOINT__", `http://localhost:${PORT}/collect`));
+    const script = fs.readFileSync(path.join(__dirname, "../docs/m.js"), "utf8");
+    return res.set("Content-Type", "text/javascript").end(script.replace(/ENDPOINT = ".*?"/, `ENDPOINT = "http://localhost:${PORT}/collect"`));
   }
   if (url.pathname === "/") return admin(req, res);
   res.type().end(testPage.replace("SITE", req.query.site || "endlesswips").replace("MODE", req.query.mode || "FULL"));
