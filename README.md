@@ -46,7 +46,9 @@ Every site loads `https://thbrown.github.io/endlesswips-analytics/m.js`, which G
 
 ### Sign-in
 
-The same flow as images.endlesswips.com: Google's button gives the page an ID token, the page sends it with each request, and `functions/auth.js` checks that it is genuine, unexpired, meant for this client ID, and from a verified address in `ALLOWED_EMAILS`.
+Google's button gives the page an ID token. `functions/auth.js` checks that it is genuine, unexpired, meant for this client ID, and from a verified address in `ALLOWED_EMAILS`, then sets a signed cookie that lasts 30 days (`SESSION_DAYS`). The cookie can't be read by scripts, and the address is checked against `ALLOWED_EMAILS` on every request.
+
+`deploy.sh` makes the signing key, `SESSION_SECRET`, and keeps it in `.env`. To sign out every device, delete that line and run `deploy.sh` again.
 
 ## Add it to the sites
 

@@ -295,47 +295,53 @@ function showSites(names) {
   $("site").value = state.site;
 }
 
-// --- Sign-in. The token lasts an hour; Google usually renews it without asking. ---
-let idToken = null;
+// --- Sign-in. The server remembers it with a cookie that this page can't read. ---
+let googleReady = false;
 function showSignIn(message = "") {
-  idToken = null;
   latest = null;
   $("content").replaceChildren();
   $("signin").hidden = false;
   $("signout").hidden = true;
   $("status").textContent = "";
   $("signin-message").textContent = message;
-}
-function startSignIn() {
-  showSignIn();
+  if (googleReady) return;
+  googleReady = true;
   const script = el("script", { src: "https://accounts.google.com/gsi/client", async: "" });
   script.onload = () => {
-    google.accounts.id.initialize({
-      client_id: CLIENT_ID,
-      auto_select: true,
-      callback: ({ credential }) => {
-        idToken = credential;
-        $("signin").hidden = true;
-        $("signout").hidden = false;
-        refresh();
-      },
-    });
+    google.accounts.id.initialize({ client_id: CLIENT_ID, auto_select: true, callback: finishSignIn });
     google.accounts.id.renderButton($("google-button"), { type: "standard", size: "large", text: "signin_with" });
     google.accounts.id.prompt();
   };
   script.onerror = () => ($("signin-message").textContent = "Couldn't load Google sign-in.");
   document.head.append(script);
 }
-$("signout").addEventListener("click", () => {
-  google.accounts.id.disableAutoSelect();
+async function finishSignIn({ credential }) {
+  $("signin-message").textContent = "";
+  try {
+    const res = await fetch(location.pathname + "?signin", { method: "POST", headers: { Authorization: "Bearer " + credential } });
+    if (res.status === 401) throw new Error("That account isn't allowed here.");
+    if (!res.ok) throw new Error("Couldn't sign in. Try again.");
+    refresh();
+  } catch (e) {
+    $("signin-message").textContent = e.message;
+  }
+}
+$("signout").addEventListener("click", async () => {
   request++; // ignore a report that is still loading
+  try {
+    const res = await fetch(location.pathname + "?signout", { method: "POST" });
+    if (!res.ok) throw new Error();
+  } catch {
+    $("status").textContent = "Couldn't sign out. Try again.";
+    return;
+  }
+  window.google?.accounts.id.disableAutoSelect();
   showSignIn();
 });
 
 let latest;
 let request = 0;
 async function refresh() {
-  if (CLIENT_ID && !idToken) return;
   const mine = ++request;
   $("content").classList.add("loading");
   $("status").textContent = "Loading…";
@@ -343,17 +349,17 @@ async function refresh() {
   $("site").value = state.site;
   history.replaceState(null, "", "#" + new URLSearchParams(state));
   try {
-    const res = await fetch(location.pathname + "?" + new URLSearchParams({ report: "", tz, ...state }), idToken ? { headers: { Authorization: "Bearer " + idToken } } : {});
+    const res = await fetch(location.pathname + "?" + new URLSearchParams({ report: "", tz, ...state }));
     if (mine !== request) return;
     if (res.status === 401) {
-      const expired = Boolean(latest);
-      showSignIn(expired ? "Your sign-in expired." : "That account isn't allowed here.");
-      if (expired) google.accounts.id.prompt();
+      showSignIn(latest ? "Your sign-in expired." : "");
       return;
     }
     if (!res.ok) throw new Error(await res.text());
     const report = await res.json();
     if (mine !== request) return;
+    $("signin").hidden = true;
+    $("signout").hidden = !CLIENT_ID;
     showSites(report.siteNames);
     render((latest = report));
     $("status").textContent = "";
@@ -373,8 +379,7 @@ $("site").append(el("option", { value: "" }, "All sites"));
 $("site").addEventListener("change", (e) => set({ site: e.target.value }));
 let resizing;
 addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => latest && render(latest), 150); });
-if (CLIENT_ID) startSignIn();
-else refresh();
+refresh();
 </script>
 </body>
 </html>

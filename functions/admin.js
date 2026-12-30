@@ -3,7 +3,7 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
-const { isAllowed } = require("./auth.js");
+const { signIn, signOut, isSignedIn } = require("./auth.js");
 const { buildReport } = require("./report.js");
 const { getStore } = require("./store.js");
 const sites = require("./sites.json");
@@ -38,14 +38,24 @@ function sendPage(res, { clientId, notice }) {
 }
 
 // local.js passes its own check, so that sign-in can't be turned off by a setting on the deployed function
-function createAdmin({ allowed = isAllowed, clientId = () => process.env.OAUTH_CLIENT_ID, notice = "" } = {}) {
+function createAdmin({ allowed = isSignedIn, clientId = () => process.env.OAUTH_CLIENT_ID, notice = "" } = {}) {
   return async (req, res) => {
     res.set("Cache-Control", "no-store");
     res.set("X-Robots-Tag", "noindex");
     try {
+      if (req.method === "POST" && req.query.signin !== undefined) {
+        const cookie = await signIn(req);
+        if (!cookie) return res.status(401).send("Not an allowed account");
+        res.set("Set-Cookie", cookie);
+        return res.status(204).send("");
+      }
+      if (req.method === "POST" && req.query.signout !== undefined) {
+        res.set("Set-Cookie", signOut());
+        return res.status(204).send("");
+      }
       if (req.method !== "GET") return res.status(405).send("");
       if (req.query.report === undefined) return sendPage(res, { clientId: clientId() || "", notice });
-      if (!(await allowed(req))) return res.status(401).send("Not signed in with an allowed account");
+      if (!allowed(req)) return res.status(401).send("Not signed in");
 
       const days = Number(req.query.days);
       const site = req.query.site || "";
