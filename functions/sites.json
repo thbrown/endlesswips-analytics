@@ -12,5 +12,6 @@
   },
   "aoe2-ratings": { "hosts": ["ratings.aoe2.se"] },
   "aoe2-random-elo": { "hosts": ["thbrown.github.io"] },
-  "camera": { "hosts": ["camera.endlesswips.com"] }
+  "camera": { "hosts": ["camera.endlesswips.com"] },
+  "blades-of-exile": { "hosts": ["thbrown.github.io"] }
 }

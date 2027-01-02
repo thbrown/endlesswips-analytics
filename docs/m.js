@@ -7,6 +7,8 @@
 //   ALL_REDUCED  reduced mode for everyone (also used if data-mode is missing or misspelled)
 // Reduced mode stores nothing in the browser and sends no visitor or visit ID.
 //
+// Add data-no-clicks where buttons are pressed constantly, as in a game: only buttons with data-m are recorded then.
+//
 // Record your own actions with: metrics("Export video", "mp4")
 // Visitors can opt out with any <button data-metrics-toggle></button>. Opening a page with #metrics-off does the same.
 (function () {
@@ -17,6 +19,7 @@
   // Scripts added by a framework have no currentScript
   var tag = document.currentScript || document.querySelector("script[data-site]");
   var site = tag && tag.getAttribute("data-site");
+  var noClicks = tag && tag.hasAttribute("data-no-clicks");
   var testing = tag && tag.hasAttribute("data-local");
   var queued = (window.metrics && window.metrics.q) || [];
   window.metrics = function () {};
@@ -207,6 +210,7 @@
       else if (/^https?:$/.test(el.protocol) && el.host !== location.host) record("outbound link", el.host + el.pathname);
       return; // links within the site show up as page views
     }
+    if (noClicks && !el.hasAttribute("data-m")) return;
     record("click", label);
   }, true);
 

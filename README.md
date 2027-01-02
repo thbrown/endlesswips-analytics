@@ -37,6 +37,7 @@ Optional:
 |---|---|
 | Record your own action | `metrics("Exported video", "mp4")` |
 | Name a button | `<button data-m="Start recording">` |
+| Skip button clicks, such as a game's controls | `data-no-clicks` on the script tag. Buttons with `data-m` still count |
 | Let visitors opt out | `<button data-metrics-toggle></button>` |
 | Leave out button text and error messages | `"private": true` in `sites.json` |
 | Keep only known words in paths, and turn the rest into `:id` | `"pathWords": ["teams", "stats"]` in `sites.json` |
